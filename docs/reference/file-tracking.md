@@ -13,3 +13,10 @@
 | `AGENTS.md` | Agent rules for Aesum | 2026-12-08 |
 | `README.md` | Public entry | 2026-12-08 |
 | `blockchain/README.md` | Contract home | 2026-12-08 |
+| `docs/agents/issue-tracker.md` | Local markdown tracker | 2026-12-08 |
+| `docs/agents/triage-labels.md` | Triage vocabulary | 2026-12-08 |
+| `docs/agents/domain.md` | Glossary + ADR consumer rules | 2026-12-08 |
+| `GLOSSARY.md` | Domain language | 2026-12-08 |
+| `.agents/skills/` | mattpocock/skills (40) | 2026-12-08 |
+| `skills-lock.json` | Skills lockfile | 2026-12-08 |
+| `.scratch/funded-salary-stream/` | Spec + tickets | 2026-12-08 |

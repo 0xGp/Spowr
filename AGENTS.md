@@ -35,3 +35,29 @@ Product name: **Aesum** — funded salary streams on QDay Aevum (tUSD8).
 ## Focus for this hackathon
 
 Ship **Problem 1** first: funded stream the worker can see and withdraw. Proof and liquidity prototype are second and third — not replacements for the lock.
+
+## Agent skills
+
+Engineering follows [mattpocock/skills](https://github.com/mattpocock/skills) installed under `.agents/skills/`.
+
+### Issue tracker
+
+Local markdown under `.scratch/<feature>/` (specs + numbered issues). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default roles: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` (as `Status:` on issue files). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md`; ADRs in `docs/decisions/`. See `docs/agents/domain.md`.
+
+### Build path for Aesum code
+
+1. `domain-modeling` — keep `GLOSSARY.md` sharp  
+2. `to-spec` / tickets in `.scratch/`  
+3. `tdd` + `implement` at agreed seams  
+4. `code-review` after green  
+5. `prototype` only for throwaway design questions  
+
+Current feature: `.scratch/funded-salary-stream/spec.md`
