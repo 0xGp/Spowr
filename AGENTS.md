@@ -2,13 +2,13 @@
 
 Read this before any work. Then read [docs/SCOPE.md](docs/SCOPE.md).
 
-Replace `PROJECT` with the product name.
+Product name: **Aesum** — funded salary streams on QDay Aevum (tUSD8).
 
 ## Read first
 
 1. [docs/SCOPE.md](docs/SCOPE.md): end goal, in scope, out of scope, definition of done.
 2. [docs/architecture.md](docs/architecture.md): how the parts fit.
-3. [docs/decisions/](docs/decisions/README.md): decisions already made.
+3. [docs/decisions/](docs/decisions/README.md): especially [ADR 001](docs/decisions/001-qday-infra-own-contracts.md).
 4. [docs/workflow/](docs/workflow/README.md): reframe, plan, build, verify, pull request, learning.
 5. The agent folder in [agents/](agents/README.md): ROLE.md, TASKS.md, VERIFICATION.md.
 
@@ -23,6 +23,7 @@ Replace `PROJECT` with the product name.
 7. Keep [docs/reference/file-tracking.md](docs/reference/file-tracking.md) current when files are added or moved.
 8. One failing part must not break the whole app. Catch errors at the domain boundary.
 9. Ship through `dev`. Commit on a work branch, never on `main`. Interface work uses `ui/<short-slug>`. Other work uses `feat/`, `fix/`, `docs/`, `chore/`, or `test/`. Push the branch, then merge it into `dev`. Merge `dev` into `main` only when the owner asks to release.
+10. Settlement only on Aevum `44005` with official tUSD8. Do not block on QDay Payment SDK or ERC-4337 addresses.
 
 ## Working agreement
 
@@ -30,3 +31,7 @@ Replace `PROJECT` with the product name.
 - Before starting: restate the task, the end goal it serves, and how it will be verified.
 - After finishing: run the tests, update the docs, push the work branch, merge it into `dev`.
 - When blocked: [docs/workflow/README.md](docs/workflow/README.md).
+
+## Focus for this hackathon
+
+Ship **Problem 1** first: funded stream the worker can see and withdraw. Proof and liquidity prototype are second and third — not replacements for the lock.

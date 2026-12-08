@@ -1,3 +1,5 @@
 # Research
 
-Notes gathered before a decision. A research note is not a decision. Accepted choices move to [decisions/](../decisions/README.md).
+| Note | Topic |
+|---|---|
+| [qday-infra-2026-12.md](qday-infra-2026-12.md) | What QDay wiki exposes today vs Q1 2027; infra vs product decision |

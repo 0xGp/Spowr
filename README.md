@@ -1,49 +1,44 @@
-# Architecture scaffold
+# Aesum
 
-A starting tree for a new project: folders, docs, and settings. There is no application code and nothing to install.
+**Funded salary streams on QDay Aevum.** An employer locks tUSD8 when a pay run is created; each worker gets a stream that unlocks on a schedule. The money is visible, verifiable, and (prototype) financeable — not a promise.
 
-Copy this repo when a project starts. Fill in the docs. Add code only after [docs/SCOPE.md](docs/SCOPE.md) says what is in scope.
+Scaffolded from [0xGp/architecture-scaffold](https://github.com/0xGp/architecture-scaffold).
 
-## Start a new project
+## Pitch
 
-```bash
-gh repo create my-project --template 0xGp/architecture-scaffold --private --clone
-cd my-project
-git checkout -b dev
-git push -u origin dev
-```
+Workers are paid on promises they can’t verify or borrow against.  
+Fund the salary upfront and it becomes proof, security and liquidity at once.
 
-Then rename the product in [AGENTS.md](AGENTS.md) and write the end goal in [docs/SCOPE.md](docs/SCOPE.md).
+## Hackathon
 
-## How the folders are arranged
+| | |
+|---|---|
+| Challenge | [Aevum Builder Challenge #1](https://qday.io/builder-challenge) |
+| Track | Payroll and Vesting |
+| Chain | QDay Aevum testnet `44005` |
+| Token | tUSD8 `0x456569838f1d43009A91ebA4263147Afd7233483` |
+| Infra choice | [ADR 001](docs/decisions/001-qday-infra-own-contracts.md) — own contracts on QDay rails |
 
-```text
-app/          interface and API routes, when you add them
-lib/          domain logic, one folder per domain
-db/           schema notes and migrations
-blockchain/   chain setup, when the project needs it
-agents/       one folder per agent: ROLE, TASKS, VERIFICATION
-test/         specs before implementation
-deploy/       where the live app will be hosted
-scripts/      one-off helpers
-docs/         scope, decisions, features, workflow
-```
+## Read first
 
-## How branches are arranged
+1. [docs/SCOPE.md](docs/SCOPE.md)
+2. [docs/architecture.md](docs/architecture.md)
+3. [docs/decisions/001-qday-infra-own-contracts.md](docs/decisions/001-qday-infra-own-contracts.md)
+4. [AGENTS.md](AGENTS.md)
 
-Work never lands on `main` first. Cut a branch from `dev`, open a pull request into `dev`, and merge there. `main` receives `dev` only when you ask for a release.
+## Status
 
-```text
-ui/<short-slug>   interface
-feat/  fix/  docs/  chore/  test/   everything else
-        \
-         +-->  dev  -->  main
-```
+| Piece | State |
+|---|---|
+| Scope, ADR, architecture | Written on this branch |
+| Contracts | Not built yet |
+| UI | Not built yet |
+| Aevum deploy | NOT VERIFIED |
 
-## What an agent reads first
+## Branches
 
-1. [AGENTS.md](AGENTS.md)
-2. [docs/SCOPE.md](docs/SCOPE.md)
-3. [docs/architecture.md](docs/architecture.md)
-4. [docs/decisions/](docs/decisions/README.md)
-5. [docs/workflow/](docs/workflow/README.md)
+Work lands on `dev` via `feat/`, `fix/`, `docs/`, `ui/`, … — never straight onto `main`.
+
+## Not this product
+
+Aesum is not Confirmation of Payee or an agent spend vault. That problem is neighbouring ([Parapet](https://github.com/OlatundeOlabanj/parapet)); we stay on funded payroll for remote workers.

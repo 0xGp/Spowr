@@ -1,7 +1,6 @@
 # Decisions
 
-One file per decision. Number them. Status is Proposed or Accepted. Do not reopen an Accepted decision in code. Write a new decision.
-
-| ID | Title | Status |
+| ADR | Title | Status |
 |---|---|---|
 | [000](000-template.md) | How to write a decision | Accepted |
+| [001](001-qday-infra-own-contracts.md) | Use QDay chain infra; ship our own payroll contracts | Accepted |
