@@ -1,6 +1,6 @@
 # 04 Cancel and Clawback Rule (TDD)
 
-Status: ready-for-agent  
+Status: resolved  
 Type: task  
 Blocked by: 03
 
@@ -16,3 +16,8 @@ Blocked by: 03
 ## Spec
 
 `.scratch/funded-salary-stream/spec.md` — stories 6–8, 10, 12
+
+## Answer
+
+Cancel splits Accrued/Unvested; NotEmployer; AlreadyCancelled.
+Evidence: `forge test` 9 passed (2026-12-08).

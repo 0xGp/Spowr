@@ -1,6 +1,6 @@
 # 02 Create locks Deposit (TDD)
 
-Status: ready-for-agent  
+Status: resolved  
 Type: task  
 Blocked by: 01
 
@@ -17,3 +17,8 @@ Blocked by: 01
 ## Spec
 
 `.scratch/funded-salary-stream/spec.md` — stories 1–2, case S1
+
+## Answer
+
+createStream locks Deposit; bad inputs revert.
+Evidence: `forge test` 9 passed (2026-12-08).

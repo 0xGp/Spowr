@@ -1,24 +1,35 @@
-# blockchain/
+# Aesum / Spowr — blockchain
 
-Foundry project for Aesum payroll contracts on **QDay Aevum** (Shanghai EVM, chain `44005`).
+Funded **Salary Stream** contracts for QDay Aevum testnet.
 
-## Infra (given)
+## Network
 
 | | |
 |---|---|
+| Chain ID | `44005` |
 | RPC | `https://rpc-test.qday.info` |
-| tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` |
-| Gas | tQDAY |
+| Explorer | `https://explorer-test.qday.info` |
+| tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals) |
+| EVM | Shanghai (`foundry.toml`) |
 
-## Product (ours)
+## Commands
 
-Contracts to add under `src/` when `feat/salary-stream` starts:
+```bash
+export PATH="$HOME/.foundry/bin:$PATH"
+forge build
+forge test -vv
+```
 
-- Funded stream create / accrue / withdraw / cancel unvested
-- Employer manager / cap controls
+## Contracts
 
-Do not vendor QDay Payment SDK. See [ADR 001](../docs/decisions/001-qday-infra-own-contracts.md).
+- `SalaryStream` — create / accrued / withdraw / cancel (Clawback Rule)
+- `Aevum` — official chain/token constants
 
-## Not here yet
+## Deploy (needs owner key + faucet funds)
 
-Foundry init, contracts, and deploy scripts land on a `feat/` branch after this docs cut.
+```bash
+source ../.env   # PRIVATE_KEY, AEVUM_RPC_URL — never commit
+forge script script/DeploySalaryStream.s.sol:DeploySalaryStream \
+  --rpc-url https://rpc-test.qday.info \
+  --broadcast
+```

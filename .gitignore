@@ -22,3 +22,8 @@ dist/
 # Local agent scratch is tracked for hackathon specs/tickets;
 # ignore only machine-local noise if added later
 .scratch/**/tmp/
+
+# Foundry
+blockchain/cache/
+blockchain/out/
+blockchain/broadcast/

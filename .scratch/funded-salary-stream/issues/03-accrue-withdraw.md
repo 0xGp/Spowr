@@ -1,6 +1,6 @@
 # 03 Accrue and Withdraw (TDD)
 
-Status: ready-for-agent  
+Status: resolved  
 Type: task  
 Blocked by: 02
 
@@ -16,3 +16,8 @@ Blocked by: 02
 ## Spec
 
 `.scratch/funded-salary-stream/spec.md` — stories 3–5, 11
+
+## Answer
+
+Linear accrued + withdraw + NotWorker.
+Evidence: `forge test` 9 passed (2026-12-08).

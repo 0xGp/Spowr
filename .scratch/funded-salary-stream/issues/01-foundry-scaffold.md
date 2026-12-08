@@ -1,6 +1,6 @@
 # 01 Foundry scaffold on Aevum settings
 
-Status: ready-for-agent  
+Status: resolved  
 Type: task  
 Blocked by:
 
@@ -18,3 +18,8 @@ Initialise Foundry under `blockchain/` with Shanghai EVM, tUSD8 address constant
 ## Spec
 
 `.scratch/funded-salary-stream/spec.md`
+
+## Answer
+
+Foundry under blockchain/ with shanghai; forge build+test green.
+Evidence: `forge test` 9 passed (2026-12-08).
