@@ -27,3 +27,4 @@ dist/
 blockchain/cache/
 blockchain/out/
 blockchain/broadcast/
+api/node_modules/

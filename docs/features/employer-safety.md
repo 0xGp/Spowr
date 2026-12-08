@@ -1,6 +1,6 @@
 # Feature: Employer safety (manager / caps)
 
-**Status:** Specified, not built  
+**Status:** Built (Foundry + Aevum setManager)  
 **Scope item:** 4
 
 ## User story

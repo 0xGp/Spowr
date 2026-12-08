@@ -1,6 +1,6 @@
 # Feature: Stream claim prototype (liquidity)
 
-**Status:** Optional after funded stream ships  
+**Status:** Built (Foundry + deployed StreamClaim)  
 **Scope item:** 7
 
 ## User story
