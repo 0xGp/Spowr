@@ -2,12 +2,10 @@
 
 ## Current priority
 
-1. ~~Lock infra decision and scope~~ — ADR 001 + SCOPE.
-2. ~~Matt Pocock skills setup~~ — `docs/agents/` + `.scratch/funded-salary-stream/`.
-3. Implement tickets in order (TDD):  
-   `.scratch/funded-salary-stream/issues/01` → `05`.
-4. `ui/demo-stream` after Aevum deploy VERIFIED.
-5. Claim prototype only if time remains before 11 Dec 08:00 UTC.
+1. ~~01–05~~ contracts + Aevum deploy.
+2. ~~06~~ live create + withdraw via cast (no UI) — VERIFIED.
+3. Next tickets only if needed: cancel on-chain proof, DoraHacks BUIDL docs/video, then UI last.
+4. Claim prototype only if time remains before 11 Dec 08:00 UTC.
 
 ## Do not schedule yet
 
