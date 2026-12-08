@@ -28,3 +28,6 @@ blockchain/cache/
 blockchain/out/
 blockchain/broadcast/
 api/node_modules/
+
+web/node_modules/
+web/dist/
