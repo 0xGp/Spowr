@@ -13,13 +13,16 @@ async function req(path, options = {}) {
 export const api = {
   base: API_BASE,
   health: () => req("/health"),
+  payroll: () => req("/payroll"),
   stream: (id) => req(`/stream/${id}`),
   createStream: (body) =>
     req("/stream", { method: "POST", body: JSON.stringify(body) }),
   withdraw: (id) => req(`/stream/${id}/withdraw`, { method: "POST", body: "{}" }),
   cancel: (id) => req(`/stream/${id}/cancel`, { method: "POST", body: "{}" }),
-  setManager: (body) =>
-    req("/manager", { method: "POST", body: JSON.stringify(body) }),
+  savePerson: (id, body) =>
+    req(`/people/${id}`, { method: "POST", body: JSON.stringify(body) }),
+  askLoan: (body) =>
+    req("/claim/offer", { method: "POST", body: JSON.stringify(body) }),
 };
 
 export function formatTusd8(raw) {
@@ -33,4 +36,13 @@ export function formatTusd8(raw) {
 export function shortAddr(a) {
   if (!a) return "—";
   return `${a.slice(0, 6)}…${a.slice(-4)}`;
+}
+
+export function formatPayDate(unix) {
+  if (!unix) return "—";
+  return new Date(Number(unix) * 1000).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 }

@@ -11,6 +11,7 @@
 | S5 | Non-worker withdraw | Revert |
 | S6 | Non-employer cancel | Revert |
 | S7 | Bad inputs (zero addr, end ≤ start) | Revert |
+| S8 | Loan offer flow | Claimant assigned to `StreamClaim` if missing, then offer created |
 
 ## Evidence
 
