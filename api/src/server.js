@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import express from "express";
 import cors from "cors";
 import { getClients } from "./chain.js";
+import { readPeople, savePerson } from "./people.js";
 
 const rootEnv = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.env");
 dotenv.config({ path: rootEnv, override: true });
@@ -33,8 +34,21 @@ function needStreams(res) {
   return addresses;
 }
 
-app.get("/health", (_req, res) => {
-  const { addresses, account } = getClients();
+app.get("/health", async (_req, res) => {
+  const { addresses, account, publicClient, abis } = getClients();
+  let nextStreamId = null;
+  try {
+    if (addresses.streams) {
+      const n = await publicClient.readContract({
+        address: addresses.streams,
+        abi: abis.salaryStreamAbi,
+        functionName: "nextStreamId",
+      });
+      nextStreamId = n.toString();
+    }
+  } catch {
+    nextStreamId = null;
+  }
   res.json({
     ok: true,
     chainId: 44005,
@@ -42,55 +56,118 @@ app.get("/health", (_req, res) => {
     streams: addresses.streams ?? null,
     claims: addresses.claims ?? null,
     token: addresses.token,
+    nextStreamId,
   });
 });
 
-app.get("/stream/:id", async (req, res) => {
+async function loadStream(id) {
+  const { addresses, publicClient, abis } = getClients();
+  const sid = BigInt(id);
+  const s = await publicClient.readContract({
+    address: addresses.streams,
+    abi: abis.salaryStreamAbi,
+    functionName: "streams",
+    args: [sid],
+  });
+  // Empty stream slot (no worker) — treat as missing
+  if (!s[1] || s[1] === "0x0000000000000000000000000000000000000000") {
+    const err = new Error("Paycheck not found");
+    err.status = 404;
+    throw err;
+  }
+  let accrued = 0n;
+  let withdrawable = 0n;
+  let claimant = "0x0000000000000000000000000000000000000000";
+  try {
+    accrued = await publicClient.readContract({
+      address: addresses.streams,
+      abi: abis.salaryStreamAbi,
+      functionName: "accrued",
+      args: [sid],
+    });
+    withdrawable = await publicClient.readContract({
+      address: addresses.streams,
+      abi: abis.salaryStreamAbi,
+      functionName: "withdrawable",
+      args: [sid],
+    });
+    claimant = await publicClient.readContract({
+      address: addresses.streams,
+      abi: abis.salaryStreamAbi,
+      functionName: "claimant",
+      args: [sid],
+    });
+  } catch {
+    // cancelled / edge: still return core stream fields
+  }
+  const people = readPeople();
+  const meta = people[String(id)] || {};
+  return {
+    streamId: String(id),
+    name: meta.name || `Person #${id}`,
+    employer: s[0],
+    worker: s[1],
+    deposit: s[2].toString(),
+    withdrawn: s[3].toString(),
+    start: Number(s[4]),
+    end: Number(s[5]),
+    cancelled: s[6],
+    accrued: accrued.toString(),
+    withdrawable: withdrawable.toString(),
+    claimant,
+    explorer: `https://explorer-test.qday.info/address/${addresses.streams}`,
+  };
+}
+
+app.get("/payroll", async (_req, res) => {
   try {
     const addresses = needStreams(res);
     if (!addresses) return;
     const { publicClient, abis } = getClients();
-    const id = BigInt(req.params.id);
-    const s = await publicClient.readContract({
+    const nextId = await publicClient.readContract({
       address: addresses.streams,
       abi: abis.salaryStreamAbi,
-      functionName: "streams",
-      args: [id],
+      functionName: "nextStreamId",
     });
-    const accrued = await publicClient.readContract({
-      address: addresses.streams,
-      abi: abis.salaryStreamAbi,
-      functionName: "accrued",
-      args: [id],
-    });
-    const withdrawable = await publicClient.readContract({
-      address: addresses.streams,
-      abi: abis.salaryStreamAbi,
-      functionName: "withdrawable",
-      args: [id],
-    });
-    const claimant = await publicClient.readContract({
-      address: addresses.streams,
-      abi: abis.salaryStreamAbi,
-      functionName: "claimant",
-      args: [id],
-    });
-    res.json({
-      streamId: id.toString(),
-      employer: s[0],
-      worker: s[1],
-      deposit: s[2].toString(),
-      withdrawn: s[3].toString(),
-      start: Number(s[4]),
-      end: Number(s[5]),
-      cancelled: s[6],
-      accrued: accrued.toString(),
-      withdrawable: withdrawable.toString(),
-      claimant,
-      explorer: `https://explorer-test.qday.info/address/${addresses.streams}`,
-    });
+    const last = Number(nextId);
+    const people = [];
+    for (let id = 1; id <= last; id += 1) {
+      try {
+        const row = await loadStream(id);
+        people.push({
+          streamId: row.streamId,
+          name: row.name,
+          worker: row.worker,
+          employer: row.employer,
+          deposit: row.deposit,
+          accrued: row.accrued,
+          withdrawable: row.withdrawable,
+          start: row.start,
+          end: row.end,
+          cancelled: row.cancelled,
+          status: row.cancelled
+            ? "Stopped"
+            : Number(row.withdrawable) > 0
+              ? "Ready to cash"
+              : "Earning",
+        });
+      } catch {
+        // skip empty ids
+      }
+    }
+    res.json({ count: people.length, people });
   } catch (e) {
     res.status(400).json({ error: String(e.shortMessage || e.message || e) });
+  }
+});
+
+app.get("/stream/:id", async (req, res) => {
+  try {
+    needStreams(res);
+    const row = await loadStream(req.params.id);
+    res.json(row);
+  } catch (e) {
+    res.status(e.status || 400).json({ error: String(e.shortMessage || e.message || e) });
   }
 });
 
@@ -144,7 +221,7 @@ app.post("/stream", async (req, res) => {
     if (!w) return;
     const addresses = needStreams(res);
     if (!addresses) return;
-    const { worker, amount, start, end, asManager, employer } = req.body || {};
+    const { worker, amount, start, end, asManager, employer, name } = req.body || {};
     if (!worker || !amount || !start || !end) {
       return res.status(400).json({ error: "worker, amount, start, end required" });
     }
@@ -181,16 +258,26 @@ app.post("/stream", async (req, res) => {
       abi: abis.salaryStreamAbi,
       functionName: "nextStreamId",
     });
+    const streamId = nextId.toString();
+    savePerson(streamId, { name, worker });
     res.json({
       approveHash: hashApprove,
       hash,
-      streamId: nextId.toString(),
+      streamId,
+      name: name || `Person #${streamId}`,
       status: receipt.status,
       explorer: `https://explorer-test.qday.info/tx/${hash}`,
     });
   } catch (e) {
     res.status(400).json({ error: String(e.shortMessage || e.message || e) });
   }
+});
+
+app.post("/people/:id", (req, res) => {
+  const { name, worker } = req.body || {};
+  if (!name) return res.status(400).json({ error: "name required" });
+  const saved = savePerson(req.params.id, { name, worker });
+  res.json({ streamId: req.params.id, ...saved });
 });
 
 app.post("/stream/:id/withdraw", async (req, res) => {
@@ -265,16 +352,53 @@ app.post("/claim/offer", async (req, res) => {
     if (streamId == null || price == null) {
       return res.status(400).json({ error: "streamId and price required" });
     }
+    const sid = BigInt(streamId);
+    const stream = await publicClient.readContract({
+      address: addresses.streams,
+      abi: abis.salaryStreamAbi,
+      functionName: "streams",
+      args: [sid],
+    });
+    if (!stream[1] || stream[1] === "0x0000000000000000000000000000000000000000") {
+      return res.status(404).json({ error: "Paycheck not found" });
+    }
+    let assignClaimantHash = null;
+    const currentClaimant = await publicClient.readContract({
+      address: addresses.streams,
+      abi: abis.salaryStreamAbi,
+      functionName: "claimant",
+      args: [sid],
+    });
+    if (String(currentClaimant).toLowerCase() !== String(addresses.claims).toLowerCase()) {
+      assignClaimantHash = await w.walletClient.writeContract({
+        address: addresses.streams,
+        abi: abis.salaryStreamAbi,
+        functionName: "assignClaimant",
+        args: [sid, addresses.claims],
+      });
+      await publicClient.waitForTransactionReceipt({ hash: assignClaimantHash });
+    }
     const hash = await w.walletClient.writeContract({
       address: addresses.claims,
       abi: abis.streamClaimAbi,
       functionName: "createOffer",
-      args: [BigInt(streamId), BigInt(price)],
+      args: [sid, BigInt(price)],
     });
     await publicClient.waitForTransactionReceipt({ hash });
-    res.json({ hash, explorer: `https://explorer-test.qday.info/tx/${hash}` });
+    res.json({
+      hash,
+      assignClaimantHash,
+      explorer: `https://explorer-test.qday.info/tx/${hash}`,
+    });
   } catch (e) {
-    res.status(400).json({ error: String(e.shortMessage || e.message || e) });
+    const raw = String(e.shortMessage || e.message || e);
+    if (raw.includes("0x550cde66")) {
+      return res.status(400).json({
+        error:
+          "Claimant is missing on this paycheck. Assign claimant first, then retry the loan request.",
+      });
+    }
+    res.status(400).json({ error: raw });
   }
 });
 

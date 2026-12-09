@@ -18,3 +18,4 @@ Proof that the stream is **financeable**, not a finished lending market. No pric
 ## Verification
 
 - One happy-path transfer or discount purchase of a claim in tests + one Aevum tx if time allows.
+- API loan-offer flow assigns stream claimant to `StreamClaim` first when missing, then creates offer.

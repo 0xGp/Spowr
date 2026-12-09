@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -10,76 +10,138 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api, formatTusd8, shortAddr } from "./api";
+import { api, formatPayDate, formatTusd8, shortAddr } from "./api";
+import LandingPage from "./LandingPage";
 
-const TABS = ["Dashboard", "Streams", "Claims", "Manager"];
+const ROLE_KEY = "spowr_role";
 
-function IconSearch() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="11" cy="11" r="7" />
-      <path d="M20 20l-3.5-3.5" />
-    </svg>
-  );
+function statusOf(person) {
+  if (!person) return { cls: "idle", text: "—" };
+  if (person.cancelled) return { cls: "bad", text: "Stopped" };
+  if (Number(person.withdrawable || 0) > 0) return { cls: "ok", text: "Ready to cash" };
+  return { cls: "idle", text: "Earning" };
 }
 
-function IconBell() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9" />
-      <path d="M10 21a2 2 0 0 0 4 0" />
-    </svg>
-  );
+function dateToUnix(dateStr, endOfDay = false) {
+  if (!dateStr) return Math.floor(Date.now() / 1000);
+  const d = new Date(`${dateStr}T${endOfDay ? "23:59:59" : "00:00:00"}`);
+  return Math.floor(d.getTime() / 1000);
 }
 
-function IconGear() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-    </svg>
-  );
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function plusDaysISO(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
 }
 
 export default function App() {
-  const [tab, setTab] = useState("Dashboard");
+  const [role, setRole] = useState(() => localStorage.getItem(ROLE_KEY) || "");
   const [health, setHealth] = useState(null);
-  const [streamId, setStreamId] = useState("1");
+  const [people, setPeople] = useState([]);
+  const [streamId, setStreamId] = useState(null);
   const [stream, setStream] = useState(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [loanOpen, setLoanOpen] = useState(false);
+  const [loanPrice, setLoanPrice] = useState("0.1");
+  const streamRequestIdRef = useRef(0);
   const [form, setForm] = useState({
+    name: "",
     worker: "",
     amount: "0.2",
-    durationSec: "180",
-  });
-  const [managerForm, setManagerForm] = useState({
-    manager: "",
-    maxPerStream: "0.5",
+    startDate: todayISO(),
+    endDate: plusDaysISO(14),
   });
 
   const showToast = (msg, error = false) => setToast({ msg, error });
 
+  const pickRole = (r) => {
+    localStorage.setItem(ROLE_KEY, r);
+    setRole(r);
+    setStreamId(null);
+    setStream(null);
+  };
+
+  const leaveDesk = () => {
+    localStorage.removeItem(ROLE_KEY);
+    setRole("");
+    setStreamId(null);
+    setStream(null);
+  };
+
   const refresh = useCallback(async () => {
     try {
-      const h = await api.health();
+      const [h, list] = await Promise.all([api.health(), api.payroll()]);
       setHealth(h);
+      const nextPeople = list.people || [];
+      setPeople(nextPeople);
       if (!form.worker && h.account) {
         setForm((f) => ({ ...f, worker: h.account }));
-        setManagerForm((m) => ({ ...m, manager: h.account }));
       }
-      const s = await api.stream(streamId);
-      setStream(s);
+      const ids = nextPeople.map((p) => p.streamId);
+      if (streamId && !ids.includes(streamId)) {
+        setStream(null);
+        if (role === "employer" && ids.length) {
+          setStreamId(ids[0]);
+        } else {
+          setStreamId(null);
+        }
+      } else if (!streamId && ids.length) {
+        // employer defaults to first; employee waits for checkboard pick
+        if (role === "employer") {
+          setStreamId(ids[0]);
+        }
+      }
     } catch (e) {
       showToast(e.message, true);
     }
-  }, [streamId, form.worker]);
+  }, [streamId, form.worker, role]);
 
   useEffect(() => {
+    if (!role) return undefined;
     refresh();
-    const t = setInterval(refresh, 8000);
+    const t = setInterval(refresh, 10000);
     return () => clearInterval(t);
-  }, [refresh]);
+  }, [role, refresh]);
+
+  useEffect(() => {
+    if (!streamId || !role) return undefined;
+    const reqId = ++streamRequestIdRef.current;
+    let cancelled = false;
+    (async () => {
+      try {
+        const s = await api.stream(streamId);
+        if (!cancelled && reqId === streamRequestIdRef.current && String(s.streamId) === String(streamId)) {
+          setStream(s);
+        }
+      } catch (e) {
+        if (!cancelled && reqId === streamRequestIdRef.current) {
+          setStream(null);
+          showToast(e.message, true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [streamId, role]);
+
+  useEffect(() => {
+    if (!addOpen && !loanOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setAddOpen(false);
+        setLoanOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [addOpen, loanOpen]);
 
   const accruedPct = useMemo(() => {
     if (!stream || !Number(stream.deposit)) return 0;
@@ -93,9 +155,9 @@ export default function App() {
     const withdrawn = Number(stream.withdrawn) / 1e6;
     const unvested = Math.max(0, deposit - accrued);
     return [
-      { name: "Accrued", value: accrued },
-      { name: "Withdrawn", value: withdrawn },
-      { name: "Unvested", value: unvested },
+      { name: "Earned", value: accrued },
+      { name: "Paid out", value: withdrawn },
+      { name: "Still locked", value: unvested },
     ];
   }, [stream]);
 
@@ -105,17 +167,67 @@ export default function App() {
     const accrued = Number(stream.accrued) || 0;
     const unvested = Math.max(0, deposit - accrued);
     return [
-      { name: "Accrued", value: accrued, color: "#16a34a" },
-      { name: "Unvested", value: unvested || 1, color: "#1a2332" },
+      { name: "Earned", value: accrued, color: "#16a34a" },
+      { name: "Still locked", value: unvested || 1, color: "#1a2332" },
     ];
   }, [stream]);
 
-  async function run(fn) {
+  async function run(fn, okMsg) {
     setBusy(true);
     setToast(null);
     try {
       const result = await fn();
-      showToast(result?.explorer || result?.hash || "Done");
+      showToast(okMsg || result?.explorer || result?.hash || "Done");
+      await refresh();
+      if (streamId) {
+        const s = await api.stream(streamId);
+        setStream(s);
+      }
+      return true;
+    } catch (e) {
+      showToast(e.message, true);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onCreate() {
+    if (!form.name.trim()) {
+      showToast("Add the employee’s name", true);
+      return;
+    }
+    if (!form.worker.trim()) {
+      showToast("Add their payment address", true);
+      return;
+    }
+    const start = dateToUnix(form.startDate, false);
+    const end = dateToUnix(form.endDate, true);
+    if (end <= start) {
+      showToast("Pay end date must be after start date", true);
+      return;
+    }
+    const amount = Math.round(Number(form.amount) * 1e6);
+    setBusy(true);
+    setToast(null);
+    try {
+      const result = await api.createStream({
+        name: form.name.trim(),
+        worker: form.worker.trim(),
+        amount: String(amount),
+        start,
+        end,
+      });
+      showToast(`Paycheck started for ${form.name.trim()}`);
+      setAddOpen(false);
+      setStreamId(result.streamId);
+      setForm((f) => ({
+        ...f,
+        name: "",
+        amount: "0.2",
+        startDate: todayISO(),
+        endDate: plusDaysISO(14),
+      }));
       await refresh();
     } catch (e) {
       showToast(e.message, true);
@@ -124,24 +236,30 @@ export default function App() {
     }
   }
 
-  async function onCreate() {
-    const now = Math.floor(Date.now() / 1000);
-    const amount = Math.round(Number(form.amount) * 1e6);
-    await run(() =>
-      api.createStream({
-        worker: form.worker,
-        amount: String(amount),
-        start: now,
-        end: now + Number(form.durationSec),
-      })
+  async function onAskLoan() {
+    if (!streamId) {
+      showToast("Open a paycheck first", true);
+      return;
+    }
+    const price = Math.round(Number(loanPrice) * 1e6);
+    if (Number.isNaN(price) || price <= 0) {
+      showToast("Enter a valid loan price", true);
+      return;
+    }
+    const ok = await run(
+      () => api.askLoan({ streamId, price: String(price) }),
+      "Loan request sent (pay certificate)",
     );
+    if (ok) setLoanOpen(false);
   }
 
-  const statusBadge = stream?.cancelled
-    ? { cls: "bad", text: "Cancelled" }
-    : Number(stream?.withdrawable || 0) > 0
-      ? { cls: "ok", text: "Withdrawable" }
-      : { cls: "idle", text: "Accruing" };
+  const badge = statusOf(stream || people.find((p) => p.streamId === streamId));
+
+  if (!role) {
+    return <LandingPage onPickRole={pickRole} />;
+  }
+
+  const isEmployer = role === "employer";
 
   return (
     <div className="app">
@@ -151,375 +269,415 @@ export default function App() {
           <span className="brand-name">Spowr</span>
         </div>
         <nav className="nav-pills" aria-label="Primary">
-          {TABS.map((t) => (
-            <button
-              key={t}
-              className={`nav-pill ${tab === t ? "active" : ""}`}
-              onClick={() => setTab(t)}
-              type="button"
-            >
-              {t}
-            </button>
-          ))}
+          <button className="nav-pill active" type="button">
+            {isEmployer ? "Employer desk" : "Employee desk"}
+          </button>
         </nav>
         <div className="utils">
-          <button className="icon-btn" type="button" aria-label="Search">
-            <IconSearch />
+          <span className="chip muted">Aevum · 44005</span>
+          <button className="btn" type="button" onClick={leaveDesk}>
+            Switch role
           </button>
-          <button className="icon-btn" type="button" aria-label="Notifications">
-            <IconBell />
-          </button>
-          <button className="icon-btn" type="button" aria-label="Settings">
-            <IconGear />
-          </button>
-          <div className="avatar" title={health?.account || "API"}>
-            {(health?.account || "SP").slice(2, 4).toUpperCase()}
+          <div className="avatar" title={health?.account || ""}>
+            {isEmployer ? "ER" : "EE"}
           </div>
         </div>
       </header>
 
       <div className="page-head">
         <div>
-          <h1>{tab}</h1>
-          <p>Funded salary streams on QDay Aevum — lock pay, prove it, unlock on schedule.</p>
+          <h1>{isEmployer ? "Payroll" : "Checkboard"}</h1>
+          <p>
+            {isEmployer
+              ? "Add employees, lock their salary, and track each paycheck."
+              : "Find your name, open your receipt, cash your pay, or ask for a loan."}
+          </p>
         </div>
         <div className="head-actions">
-          <span className="chip muted">Aevum · chain 44005</span>
           <button className="btn" type="button" onClick={refresh} disabled={busy}>
             Refresh
           </button>
-          <button className="btn btn-primary" type="button" onClick={onCreate} disabled={busy}>
-            New stream
-          </button>
-        </div>
-      </div>
-
-      <section className="kpi-grid">
-        <article className="card kpi">
-          <div className="label">Deposit locked</div>
-          <div className="row">
-            <div>
-              <div className="value">{formatTusd8(stream?.deposit)} tUSD8</div>
-              <div className="delta">Prefunded commitment</div>
-            </div>
-            <div className="orb">↑</div>
-          </div>
-        </article>
-        <article className="card kpi">
-          <div className="label">Accrued</div>
-          <div className="row">
-            <div>
-              <div className="value">{formatTusd8(stream?.accrued)}</div>
-              <div className="delta">{accruedPct.toFixed(1)}% of deposit</div>
-            </div>
-            <div className="orb">↑</div>
-          </div>
-        </article>
-        <article className="card kpi">
-          <div className="label">Withdrawable</div>
-          <div className="row">
-            <div>
-              <div className="value">{formatTusd8(stream?.withdrawable)}</div>
-              <div className="delta">Worker can pull now</div>
-            </div>
-            <div className="orb">↑</div>
-          </div>
-        </article>
-        <article className="card kpi">
-          <div className="label">Stream status</div>
-          <div className="row">
-            <div>
-              <div className="value">#{streamId}</div>
-              <div className="delta">
-                <span className={`badge ${statusBadge.cls}`}>{statusBadge.text}</span>
-              </div>
-            </div>
-            <div className="orb">↗</div>
-          </div>
-        </article>
-      </section>
-
-      {(tab === "Dashboard" || tab === "Streams") && (
-        <section className="main-grid">
-          <article className="card">
-            <div className="card-head">
-              <h2>Stream activity</h2>
-              <select
-                className="select"
-                value={streamId}
-                onChange={(e) => setStreamId(e.target.value)}
-              >
-                {[1, 2, 3, 4, 5].map((id) => (
-                  <option key={id} value={String(id)}>
-                    Stream {id}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="stream-meta">
-              <div>
-                Employer <strong>{shortAddr(stream?.employer)}</strong>
-              </div>
-              <div>
-                Worker <strong>{shortAddr(stream?.worker)}</strong>
-              </div>
-              <div>
-                Contract <strong>{shortAddr(health?.streams)}</strong>
-              </div>
-            </div>
-            <div className="progress" aria-hidden>
-              <span style={{ width: `${accruedPct}%` }} />
-            </div>
-            <ResponsiveContainer width="100%" height={180}>
-              <BarChart data={barData}>
-                <XAxis dataKey="name" tick={{ fill: "#6b7280", fontSize: 12 }} axisLine={false} tickLine={false} />
-                <YAxis hide />
-                <Tooltip />
-                <Bar dataKey="value" radius={[8, 8, 0, 0]}>
-                  {barData.map((entry) => (
-                    <Cell
-                      key={entry.name}
-                      fill={
-                        entry.name === "Accrued"
-                          ? "#16a34a"
-                          : entry.name === "Withdrawn"
-                            ? "#94a3b8"
-                            : "#1a2332"
-                      }
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-            <div className="actions">
-              <button
-                className="btn btn-primary"
-                type="button"
-                disabled={busy || stream?.cancelled}
-                onClick={() => run(() => api.withdraw(streamId))}
-              >
-                Withdraw accrued
-              </button>
-              <button
-                className="btn"
-                type="button"
-                disabled={busy || stream?.cancelled}
-                onClick={() => run(() => api.cancel(streamId))}
-              >
-                Cancel (clawback unvested)
-              </button>
-            </div>
-          </article>
-
-          <article className="card">
-            <div className="card-head">
-              <h2>Vesting split</h2>
-              <span className="select">Live</span>
-            </div>
-            <div className="donut-wrap">
-              <ResponsiveContainer width="100%" height={220}>
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    dataKey="value"
-                    innerRadius={62}
-                    outerRadius={88}
-                    paddingAngle={3}
-                  >
-                    {pieData.map((d) => (
-                      <Cell key={d.name} fill={d.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="donut-center">
-                <strong>{accruedPct.toFixed(0)}%</strong>
-                <span>Accrued</span>
-              </div>
-            </div>
-            <div className="legend">
-              <span>
-                <i className="dot" style={{ background: "#16a34a" }} /> Accrued
-              </span>
-              <span>
-                <i className="dot" style={{ background: "#1a2332" }} /> Unvested
-              </span>
-            </div>
-          </article>
-        </section>
-      )}
-
-      {tab === "Streams" && (
-        <section className="card" style={{ marginBottom: 16 }}>
-          <div className="card-head">
-            <h2>Create funded stream</h2>
-          </div>
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="worker">Worker address</label>
-              <input
-                id="worker"
-                value={form.worker}
-                onChange={(e) => setForm({ ...form, worker: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="amount">Deposit (tUSD8)</label>
-              <input
-                id="amount"
-                value={form.amount}
-                onChange={(e) => setForm({ ...form, amount: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="dur">Duration (seconds)</label>
-              <input
-                id="dur"
-                value={form.durationSec}
-                onChange={(e) => setForm({ ...form, durationSec: e.target.value })}
-              />
-            </div>
-            <button className="btn btn-primary" type="button" disabled={busy} onClick={onCreate}>
-              Lock deposit & create
-            </button>
-          </div>
-        </section>
-      )}
-
-      {tab === "Manager" && (
-        <section className="card" style={{ marginBottom: 16 }}>
-          <div className="card-head">
-            <h2>Spend caps</h2>
-          </div>
-          <p className="muted" style={{ marginTop: 0 }}>
-            Set a manager and max per stream so staff cannot drain the vault.
-          </p>
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="mgr">Manager</label>
-              <input
-                id="mgr"
-                value={managerForm.manager}
-                onChange={(e) => setManagerForm({ ...managerForm, manager: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="cap">Max per stream (tUSD8)</label>
-              <input
-                id="cap"
-                value={managerForm.maxPerStream}
-                onChange={(e) =>
-                  setManagerForm({ ...managerForm, maxPerStream: e.target.value })
-                }
-              />
-            </div>
+          {isEmployer && (
             <button
               className="btn btn-primary"
               type="button"
+              onClick={() => setAddOpen(true)}
               disabled={busy}
-              onClick={() =>
-                run(() =>
-                  api.setManager({
-                    manager: managerForm.manager,
-                    maxPerStream: String(Math.round(Number(managerForm.maxPerStream) * 1e6)),
-                  })
-                )
-              }
             >
-              Save manager rules
+              Add employee
             </button>
-          </div>
-        </section>
+          )}
+        </div>
+      </div>
+
+      {isEmployer ? (
+        <>
+          <section className="kpi-grid">
+            <article className="card kpi">
+              <div className="label">People on payroll</div>
+              <div className="row">
+                <div>
+                  <div className="value">{people.length}</div>
+                  <div className="delta">Employees with locked pay</div>
+                </div>
+                <div className="orb">↑</div>
+              </div>
+            </article>
+            <article className="card kpi">
+              <div className="label">Salary set aside</div>
+              <div className="row">
+                <div>
+                  <div className="value">{formatTusd8(stream?.deposit)} tUSD8</div>
+                  <div className="delta">{stream?.name || "Pick a person"}</div>
+                </div>
+                <div className="orb">↑</div>
+              </div>
+            </article>
+            <article className="card kpi">
+              <div className="label">Earned so far</div>
+              <div className="row">
+                <div>
+                  <div className="value">{formatTusd8(stream?.accrued)}</div>
+                  <div className="delta">{accruedPct.toFixed(1)}% of salary</div>
+                </div>
+                <div className="orb">↑</div>
+              </div>
+            </article>
+            <article className="card kpi">
+              <div className="label">Paycheck status</div>
+              <div className="row">
+                <div>
+                  <div className="value">#{streamId || "—"}</div>
+                  <div className="delta">
+                    <span className={`badge ${badge.cls}`}>{badge.text}</span>
+                  </div>
+                </div>
+                <div className="orb">↗</div>
+              </div>
+            </article>
+          </section>
+
+          <section className="main-grid">
+            <article className="card">
+              <div className="card-head">
+                <h2>Your employees</h2>
+              </div>
+              {people.length === 0 ? (
+                <p className="muted">No one on payroll yet. Add an employee to lock their salary.</p>
+              ) : (
+                <ul className="checkboard">
+                  {people.map((p) => {
+                    const st = statusOf(p);
+                    return (
+                      <li key={p.streamId}>
+                        <button
+                          type="button"
+                          className={`check-row ${streamId === p.streamId ? "active" : ""}`}
+                          onClick={() => setStreamId(p.streamId)}
+                        >
+                          <div>
+                            <strong>{p.name}</strong>
+                            <span className="muted">{shortAddr(p.worker)}</span>
+                          </div>
+                          <span className={`badge ${st.cls}`}>{st.text}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </article>
+
+            <article className="card">
+              <div className="card-head">
+                <h2>{stream?.name || "Paycheck detail"}</h2>
+                {stream && <span className="select">#{stream.streamId}</span>}
+              </div>
+              {!stream ? (
+                <p className="muted">Select a person to see their paycheck.</p>
+              ) : (
+                <>
+                  <div className="stream-meta">
+                    <div>
+                      Pay starts <strong>{formatPayDate(stream.start)}</strong>
+                    </div>
+                    <div>
+                      Pay ends <strong>{formatPayDate(stream.end)}</strong>
+                    </div>
+                    <div>
+                      Address <strong>{shortAddr(stream.worker)}</strong>
+                    </div>
+                  </div>
+                  <div className="progress" aria-hidden>
+                    <span style={{ width: `${accruedPct}%` }} />
+                  </div>
+                  <ResponsiveContainer width="100%" height={160}>
+                    <BarChart data={barData}>
+                      <XAxis dataKey="name" tick={{ fill: "#6b7280", fontSize: 12 }} axisLine={false} tickLine={false} />
+                      <YAxis hide />
+                      <Tooltip />
+                      <Bar dataKey="value" radius={[8, 8, 0, 0]}>
+                        {barData.map((entry) => (
+                          <Cell
+                            key={entry.name}
+                            fill={
+                              entry.name === "Earned"
+                                ? "#16a34a"
+                                : entry.name === "Paid out"
+                                  ? "#94a3b8"
+                                  : "#1a2332"
+                            }
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                  <div className="actions">
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={busy || stream.cancelled}
+                      onClick={() => run(() => api.cancel(stream.streamId), "Pay stopped; unused returned")}
+                    >
+                      Stop pay & return unused
+                    </button>
+                    {stream.explorer && (
+                      <a className="btn" href={stream.explorer} target="_blank" rel="noreferrer">
+                        View proof
+                      </a>
+                    )}
+                  </div>
+                </>
+              )}
+            </article>
+          </section>
+        </>
+      ) : (
+        <>
+          <section className="main-grid employee-grid">
+            <article className="card">
+              <div className="card-head">
+                <h2>Find your name</h2>
+              </div>
+              {people.length === 0 ? (
+                <p className="muted">No paychecks yet. Ask your employer to add you.</p>
+              ) : (
+                <ul className="checkboard">
+                  {people.map((p) => {
+                    const st = statusOf(p);
+                    return (
+                      <li key={p.streamId}>
+                        <button
+                          type="button"
+                          className={`check-row ${streamId === p.streamId ? "active" : ""}`}
+                          onClick={() => setStreamId(p.streamId)}
+                        >
+                          <div>
+                            <strong>{p.name}</strong>
+                            <span className="muted">
+                              {formatPayDate(p.start)} → {formatPayDate(p.end)}
+                            </span>
+                          </div>
+                          <span className={`badge ${st.cls}`}>{st.text}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </article>
+
+            <article className="card">
+              <div className="card-head">
+                <h2>Your receipt</h2>
+                {stream && <span className={`badge ${badge.cls}`}>{badge.text}</span>}
+              </div>
+              {!stream ? (
+                <p className="muted">Tap your name on the checkboard to open your receipt.</p>
+              ) : (
+                <>
+                  <div className="receipt">
+                    <div className="receipt-name">{stream.name}</div>
+                    <div className="receipt-row">
+                      <span>Salary set aside</span>
+                      <strong>{formatTusd8(stream.deposit)} tUSD8</strong>
+                    </div>
+                    <div className="receipt-row">
+                      <span>Earned so far</span>
+                      <strong>{formatTusd8(stream.accrued)} tUSD8</strong>
+                    </div>
+                    <div className="receipt-row">
+                      <span>Ready to cash</span>
+                      <strong>{formatTusd8(stream.withdrawable)} tUSD8</strong>
+                    </div>
+                    <div className="receipt-row">
+                      <span>Pay dates</span>
+                      <strong>
+                        {formatPayDate(stream.start)} → {formatPayDate(stream.end)}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="donut-wrap compact">
+                    <ResponsiveContainer width="100%" height={160}>
+                      <PieChart>
+                        <Pie data={pieData} dataKey="value" innerRadius={48} outerRadius={70} paddingAngle={3}>
+                          {pieData.map((d) => (
+                            <Cell key={d.name} fill={d.color} />
+                          ))}
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="donut-center">
+                      <strong>{accruedPct.toFixed(0)}%</strong>
+                      <span>Earned</span>
+                    </div>
+                  </div>
+                  <div className="actions">
+                    <button
+                      className="btn btn-primary"
+                      type="button"
+                      disabled={busy || stream.cancelled || Number(stream.withdrawable) === 0}
+                      onClick={() => run(() => api.withdraw(stream.streamId), "Paycheck cashed")}
+                    >
+                      Cash paycheck
+                    </button>
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={busy || stream.cancelled}
+                      onClick={() => setLoanOpen(true)}
+                    >
+                      Ask for a loan
+                    </button>
+                  </div>
+                </>
+              )}
+            </article>
+          </section>
+        </>
       )}
 
-      {tab === "Claims" && (
-        <section className="card" style={{ marginBottom: 16 }}>
-          <div className="card-head">
-            <h2>Stream claim prototype</h2>
-          </div>
-          <p className="muted">
-            Liquidity proof: assign claimant to StreamClaim, open an offer, buyer pays a discount
-            and collects Accrued. Use API routes <code>/claim/*</code> or cast for the full flow —
-            UI lists live stream financeability status here.
-          </p>
-          <div className="stream-meta">
-            <div>
-              Claimant <strong>{shortAddr(stream?.claimant)}</strong>
+      {addOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAddOpen(false);
+          }}
+        >
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="add-title">
+            <div className="modal-head">
+              <h2 id="add-title">Add employee</h2>
+              <button className="icon-btn" type="button" aria-label="Close" onClick={() => setAddOpen(false)}>
+                ×
+              </button>
             </div>
-            <div>
-              Claims contract <strong>{shortAddr(health?.claims)}</strong>
+            <p className="muted">
+              Lock their full salary up front. They earn it between the pay dates you set.
+            </p>
+            <div className="form-grid modal-form">
+              <div className="field">
+                <label htmlFor="name">Employee name</label>
+                <input
+                  id="name"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. Ada Okoro"
+                  autoFocus
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="worker">Payment address</label>
+                <input
+                  id="worker"
+                  value={form.worker}
+                  onChange={(e) => setForm({ ...form, worker: e.target.value })}
+                  placeholder="Their wallet address"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="amount">Salary (tUSD8)</label>
+                <input
+                  id="amount"
+                  value={form.amount}
+                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="start">Pay start date</label>
+                <input
+                  id="start"
+                  type="date"
+                  value={form.startDate}
+                  onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="end">Pay end date</label>
+                <input
+                  id="end"
+                  type="date"
+                  value={form.endDate}
+                  onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button className="btn" type="button" onClick={() => setAddOpen(false)} disabled={busy}>
+                Cancel
+              </button>
+              <button className="btn btn-primary" type="button" disabled={busy} onClick={onCreate}>
+                Lock salary & start paycheck
+              </button>
             </div>
           </div>
-        </section>
+        </div>
       )}
 
-      <section className="card table-card">
-        <div className="card-head">
-          <h2>Recent activity</h2>
-          <span className="select">Aevum live</span>
+      {loanOpen && stream && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLoanOpen(false);
+          }}
+        >
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="loan-title">
+            <div className="modal-head">
+              <h2 id="loan-title">Ask for a loan</h2>
+              <button className="icon-btn" type="button" aria-label="Close" onClick={() => setLoanOpen(false)}>
+                ×
+              </button>
+            </div>
+            <p className="muted">
+              Early cash against your locked paycheck (pay certificate prototype). You set a price
+              for the offer.
+            </p>
+            <div className="form-grid modal-form">
+              <div className="field">
+                <label>Your paycheck</label>
+                <input value={`${stream.name} (#${stream.streamId})`} readOnly />
+              </div>
+              <div className="field">
+                <label htmlFor="price">Offer price (tUSD8)</label>
+                <input
+                  id="price"
+                  value={loanPrice}
+                  onChange={(e) => setLoanPrice(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button className="btn" type="button" onClick={() => setLoanOpen(false)} disabled={busy}>
+                Cancel
+              </button>
+              <button className="btn btn-primary" type="button" disabled={busy} onClick={onAskLoan}>
+                Send loan request
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Action</th>
-                <th>Stream</th>
-                <th>Amount</th>
-                <th>Party</th>
-                <th>Network</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Deposit locked</td>
-                <td>#{streamId}</td>
-                <td>{formatTusd8(stream?.deposit)} tUSD8</td>
-                <td>{shortAddr(stream?.employer)}</td>
-                <td>Aevum</td>
-                <td>
-                  <span className="badge ok">Completed</span>
-                </td>
-              </tr>
-              <tr>
-                <td>Accrual tick</td>
-                <td>#{streamId}</td>
-                <td>{formatTusd8(stream?.accrued)} tUSD8</td>
-                <td>{shortAddr(stream?.worker)}</td>
-                <td>Aevum</td>
-                <td>
-                  <span className={`badge ${stream?.cancelled ? "bad" : "warn"}`}>
-                    {stream?.cancelled ? "Stopped" : "Updated"}
-                  </span>
-                </td>
-              </tr>
-              <tr>
-                <td>Withdrawable</td>
-                <td>#{streamId}</td>
-                <td>{formatTusd8(stream?.withdrawable)} tUSD8</td>
-                <td>{shortAddr(stream?.worker)}</td>
-                <td>Aevum</td>
-                <td>
-                  <span className="badge idle">Pending</span>
-                </td>
-              </tr>
-              <tr>
-                <td>API health</td>
-                <td>—</td>
-                <td>—</td>
-                <td>{shortAddr(health?.account)}</td>
-                <td>Local</td>
-                <td>
-                  <span className={`badge ${health?.ok ? "ok" : "bad"}`}>
-                    {health?.ok ? "Completed" : "Down"}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+      )}
 
       {toast && <div className={`toast ${toast.error ? "error" : ""}`}>{toast.msg}</div>}
     </div>

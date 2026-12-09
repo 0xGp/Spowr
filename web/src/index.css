@@ -461,6 +461,183 @@ th {
   color: var(--muted);
 }
 
+.gate-panel {
+  max-width: 560px;
+  margin: 48px auto 0;
+  padding: 36px 32px;
+}
+
+.gate-panel h1 {
+  margin: 0 0 8px;
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+}
+
+.gate-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.gate-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 16px 18px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.gate-btn span {
+  font-weight: 400;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.btn-primary.gate-btn span {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.gate-note {
+  margin: 22px 0 0;
+  font-size: 0.9rem;
+}
+
+.checkboard {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.check-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg-soft);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.check-row:hover {
+  border-color: #cfd5e0;
+}
+
+.check-row.active {
+  border-color: var(--navy);
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.check-row strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.check-row .muted {
+  font-size: 0.85rem;
+}
+
+.receipt {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.receipt-name {
+  font-family: var(--display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.receipt-row strong {
+  color: var(--ink);
+}
+
+.donut-wrap.compact {
+  min-height: 160px;
+}
+
+.employee-grid {
+  margin-bottom: 16px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(17, 24, 39, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.modal {
+  width: min(520px, 100%);
+  padding: 22px 22px 18px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  animation: modal-in 160ms ease-out;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.modal-form {
+  margin-top: 14px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (max-width: 980px) {
   .kpi-grid,
   .main-grid {

@@ -20,3 +20,11 @@
 | `.agents/skills/` | mattpocock/skills (40) | 2026-12-08 |
 | `skills-lock.json` | Skills lockfile | 2026-12-08 |
 | `.scratch/funded-salary-stream/` | Spec + tickets | 2026-12-08 |
+| `web/` | Spowr employer/employee UI | 2026-12-08 |
+| `api/src/people.js` | Off-chain employee name store | 2026-12-08 |
+| `api/data/people.json` | Display names for checkboard | 2026-12-08 |
+| `.scratch/funded-salary-stream/employer-employee-flow.md` | Two-role UI/API flow | 2026-12-08 |
+| `.scratch/ui-flow-shots/` | Employee/employer UI flow screenshots | 2026-12-09 |
+| `web/src/LandingPage.jsx` | Marketing landing for Spowr | 2026-12-09 |
+| `web/src/landing.css` | Landing styles | 2026-12-09 |
+| `web/src/assets/landing-*.jpg` | Landing photography | 2026-12-09 |

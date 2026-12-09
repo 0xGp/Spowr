@@ -1,0 +1,17 @@
+{
+  "1": {
+    "name": "Demo Employee",
+    "worker": "0xCc466eE77AC0722a8eeD11db6522BcE0EA982074",
+    "updatedAt": "2026-12-08T20:00:00.000Z"
+  },
+  "2": {
+    "name": "UI Test Worker",
+    "worker": "0xCc466eE77AC0722a8eeD11db6522BcE0EA982074",
+    "updatedAt": "2026-12-08T21:16:51.661Z"
+  },
+  "3": {
+    "name": "Loan Fix Test",
+    "worker": "0xCc466eE77AC0722a8eeD11db6522BcE0EA982074",
+    "updatedAt": "2026-12-08T21:51:03.382Z"
+  }
+}
