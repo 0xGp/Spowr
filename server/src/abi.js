@@ -184,3 +184,34 @@ export const streamClaimAbi = [
     ],
   },
 ];
+
+export const modelPassAbi = [
+  {
+    type: "function",
+    name: "price",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint128" }],
+  },
+  {
+    type: "function",
+    name: "period",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "expiresAt",
+    stateMutability: "view",
+    inputs: [{ name: "subscriber", type: "address" }],
+    outputs: [{ type: "uint64" }],
+  },
+  {
+    type: "function",
+    name: "subscribe",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "planId", type: "uint256" }],
+    outputs: [],
+  },
+];

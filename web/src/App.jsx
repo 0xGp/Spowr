@@ -286,11 +286,11 @@ export default function App() {
 
       <div className="page-head">
         <div>
-          <h1>{isEmployer ? "Payroll" : "Checkboard"}</h1>
+          <h1>{isEmployer ? "Payroll" : "Pay desk"}</h1>
           <p>
             {isEmployer
-              ? "Add employees, lock their salary, and track each paycheck."
-              : "Find your name, open your receipt, cash your pay, or ask for a loan."}
+              ? "Add a person, lock their salary in tUSD8, and follow each paycheck."
+              : "Find your name, open the receipt, and cash the pay you have earned."}
           </p>
         </div>
         <div className="head-actions">
@@ -422,10 +422,10 @@ export default function App() {
                             key={entry.name}
                             fill={
                               entry.name === "Earned"
-                                ? "#16a34a"
+                                ? "#edbd2e"
                                 : entry.name === "Paid out"
-                                  ? "#94a3b8"
-                                  : "#1a2332"
+                                  ? "#8a8478"
+                                  : "#1d1c20"
                             }
                           />
                         ))}
@@ -493,7 +493,7 @@ export default function App() {
                 {stream && <span className={`badge ${badge.cls}`}>{badge.text}</span>}
               </div>
               {!stream ? (
-                <p className="muted">Tap your name on the checkboard to open your receipt.</p>
+                <p className="muted">Tap your name to open your receipt.</p>
               ) : (
                 <>
                   <div className="receipt">
@@ -582,7 +582,7 @@ export default function App() {
                   id="name"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="e.g. Ada Okoro"
+                  placeholder="Ada Okonkwo"
                   autoFocus
                 />
               </div>

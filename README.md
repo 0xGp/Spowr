@@ -4,6 +4,12 @@
 
 Scaffolded from [0xGp/architecture-scaffold](https://github.com/0xGp/architecture-scaffold).
 
+## Use it
+
+The payroll desk is public at [https://spowr.vercel.app](https://spowr.vercel.app).
+
+Employer desk, checkout, and the worker receipt talk to the Aevum contracts through that same site. The signing key stays in the host environment. It is not in the page.
+
 ## The problem
 
 Remote and international contractors are paid on a promise. The salary is not in a vault until someone decides to send it. The worker cannot see the funds, cannot prove the income from the contract, and cannot tell what comes back to the employer if the job ends early.
@@ -66,6 +72,16 @@ blockchain/
 ```
 
 `blockchain/lib/forge-std` is the Foundry test library.
+
+## Run the API locally
+
+```bash
+cd server
+npm install
+npm start
+```
+
+The local desk expects the API at `http://127.0.0.1:8787` unless `VITE_API_URL` is set. Production uses the same host as the page.
 
 ## Run the contracts
 

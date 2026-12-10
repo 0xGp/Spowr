@@ -9,9 +9,9 @@
   --ink-muted: #66635b;
   --rule: rgba(22, 22, 20, 0.12);
   --rule-strong: rgba(22, 22, 20, 0.24);
-  --accent: #16794c;
-  --accent-hover: #11613d;
-  --accent-soft: #e4f2eb;
+  --accent: #1d1c20;
+  --accent-hover: #000000;
+  --accent-soft: #edbd2e;
   --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --r-frame: 14px;
@@ -21,7 +21,7 @@
   min-height: 100vh;
   background: var(--paper);
   color: var(--ink);
-  font-family: "DM Sans", system-ui, sans-serif;
+  font-family: "Libre Caslon Text", Georgia, serif;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }

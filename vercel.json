@@ -1,0 +1,23 @@
+{
+  "framework": "vite",
+  "installCommand": "npm install --prefix server && npm install --prefix web",
+  "buildCommand": "npm run build --prefix web",
+  "outputDirectory": "web/dist",
+  "functions": {
+    "api/[[...path]].js": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/health", "destination": "/api/health" },
+    { "source": "/payroll", "destination": "/api/payroll" },
+    { "source": "/stream/:path*", "destination": "/api/stream/:path*" },
+    { "source": "/people/:path*", "destination": "/api/people/:path*" },
+    { "source": "/manager", "destination": "/api/manager" },
+    { "source": "/org/:path*", "destination": "/api/org/:path*" },
+    { "source": "/claim/:path*", "destination": "/api/claim/:path*" },
+    { "source": "/pass", "destination": "/api/pass" },
+    { "source": "/pass/:path*", "destination": "/api/pass/:path*" },
+    { "source": "/v1/:path*", "destination": "/api/v1/:path*" }
+  ]
+}

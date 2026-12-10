@@ -28,9 +28,18 @@ Stream 1 on v2: **cancelled = true** (VERIFIED).
 | `SalaryStream` v1 | `0xE8c74A6a3967DFEc10669e435ddfe4f84392239F` |
 | create + withdraw demo | see git history / prior DEPLOYMENTS |
 
+## Model pass
+
+| Item | Value |
+|---|---|
+| `ModelPass` | [`0xEc1714c69F21A81861e5EeaB1BACe8B4671110aF`](https://explorer-test.qday.info/address/0xEc1714c69F21A81861e5EeaB1BACe8B4671110aF) |
+| Deploy tx | [`0xc8861b4a2dd995fe447344386cf1338aacf74e71308a654f5e1ce9a2a5631748`](https://explorer-test.qday.info/tx/0xc8861b4a2dd995fe447344386cf1338aacf74e71308a654f5e1ce9a2a5631748) |
+| Plan | 1 tUSD8, 7 days, treasury = deployer `0xCc466eE77AC0722a8eeD11db6522BcE0EA982074` |
+| Subscribe | NOT VERIFIED — demo wallet held 0.866666 tUSD8 when deploy finished; the pass costs 1 tUSD8 |
+
 ## API
 
-`api/` — Express + viem. `cd api && npm install && npm start` then `GET /health`, `GET /stream/:id`.
+`server/` — Express + viem. `cd server && npm install && npm start` then `GET /health`, `GET /stream/:id`. The public app is [https://spowr.vercel.app](https://spowr.vercel.app).
 
 ## Tests
 
