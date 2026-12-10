@@ -4,6 +4,8 @@ import { fileURLToPath } from "url";
 import express from "express";
 import cors from "cors";
 import { getClients } from "./chain.js";
+import { complete } from "./models.js";
+import { createDesk } from "./passes.js";
 import { readPeople, savePerson } from "./people.js";
 
 const rootEnv = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.env");
@@ -13,8 +15,15 @@ dotenv.config({ override: false }); // optional api/.env fills gaps only
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use((req, _res, next) => {
+  const url = req.url || "";
+  if (url === "/api" || url.startsWith("/api?")) req.url = `/${url.slice(4)}`;
+  else if (url.startsWith("/api/")) req.url = url.slice(4) || "/";
+  next();
+});
 
 const port = Number(process.env.API_PORT || 8787);
+const desk = createDesk();
 
 function needWallet(res) {
   const { walletClient, account } = getClients();
@@ -56,8 +65,112 @@ app.get("/health", async (_req, res) => {
     streams: addresses.streams ?? null,
     claims: addresses.claims ?? null,
     token: addresses.token,
+    modelPass: addresses.modelPass ?? null,
     nextStreamId,
   });
+});
+
+app.get("/v1/models", (_req, res) => {
+  res.json({ models: ["guide", "echo"] });
+});
+
+app.get("/pass", async (_req, res) => {
+  try {
+    const { addresses, abis, publicClient, account } = getClients();
+    if (!account) return res.status(503).json({ error: "PRIVATE_KEY not configured" });
+    if (!addresses.modelPass) return res.status(503).json({ error: "MODEL_PASS_ADDRESS missing" });
+    const expiresAt = await publicClient.readContract({
+      address: addresses.modelPass,
+      abi: abis.modelPassAbi,
+      functionName: "expiresAt",
+      args: [account.address],
+    });
+    const now = Math.floor(Date.now() / 1000);
+    res.json({
+      subscriber: account.address,
+      expiresAt: expiresAt.toString(),
+      active: Number(expiresAt) > now,
+    });
+  } catch (e) {
+    res.status(400).json({ error: String(e.shortMessage || e.message || e) });
+  }
+});
+
+app.post("/pass/subscribe", async (_req, res) => {
+  try {
+    const w = needWallet(res);
+    if (!w) return;
+    const { addresses, abis, publicClient } = getClients();
+    if (!addresses.modelPass) return res.status(503).json({ error: "MODEL_PASS_ADDRESS missing" });
+    const price = await publicClient.readContract({
+      address: addresses.modelPass,
+      abi: abis.modelPassAbi,
+      functionName: "price",
+    });
+    const approveHash = await w.walletClient.writeContract({
+      address: addresses.token,
+      abi: abis.erc20Abi,
+      functionName: "approve",
+      args: [addresses.modelPass, price],
+    });
+    await publicClient.waitForTransactionReceipt({ hash: approveHash });
+    const hash = await w.walletClient.writeContract({
+      address: addresses.modelPass,
+      abi: abis.modelPassAbi,
+      functionName: "subscribe",
+      args: [1n],
+    });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    const expiresAt = await publicClient.readContract({
+      address: addresses.modelPass,
+      abi: abis.modelPassAbi,
+      functionName: "expiresAt",
+      args: [w.account.address],
+    });
+    res.json({
+      hash,
+      status: receipt.status,
+      explorer: `https://explorer-test.qday.info/tx/${hash}`,
+      subscriber: w.account.address,
+      expiresAt: expiresAt.toString(),
+    });
+  } catch (e) {
+    res.status(400).json({ error: String(e.shortMessage || e.message || e) });
+  }
+});
+
+app.post("/pass/key", async (_req, res) => {
+  try {
+    const { addresses, abis, publicClient, account } = getClients();
+    if (!account) return res.status(503).json({ error: "PRIVATE_KEY not configured" });
+    if (!addresses.modelPass) return res.status(503).json({ error: "MODEL_PASS_ADDRESS missing" });
+    const expiresAt = await publicClient.readContract({
+      address: addresses.modelPass,
+      abi: abis.modelPassAbi,
+      functionName: "expiresAt",
+      args: [account.address],
+    });
+    const issued = desk.issue(account.address, Number(expiresAt), Math.floor(Date.now() / 1000));
+    res.json(issued);
+  } catch (e) {
+    if (e.code === "pass_expired") return res.status(402).json({ error: "Pass is not active" });
+    res.status(400).json({ error: String(e.shortMessage || e.message || e) });
+  }
+});
+
+app.post("/v1/chat", (req, res) => {
+  const header = req.get("authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+  try {
+    const pass = desk.lookup(token, Math.floor(Date.now() / 1000));
+    const content = complete(req.body?.model, req.body?.messages);
+    res.json({ model: req.body.model, content, subscriber: pass.subscriber });
+  } catch (e) {
+    if (e.code === "unknown_key") return res.status(401).json({ error: "Unknown API key" });
+    if (e.code === "pass_expired") return res.status(401).json({ error: "Pass is not active" });
+    if (e.code === "unknown_model") return res.status(400).json({ error: "Unknown model" });
+    return res.status(400).json({ error: "Bad request" });
+  }
 });
 
 async function loadStream(id) {
@@ -440,6 +553,10 @@ app.post("/claim/:id/collect", async (req, res) => {
   }
 });
 
-app.listen(port, () => {
-  console.log(`Spowr API on http://127.0.0.1:${port}`);
-});
+export default app;
+
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`Spowr API on http://127.0.0.1:${port}`);
+  });
+}

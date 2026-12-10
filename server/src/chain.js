@@ -7,6 +7,7 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import {
   erc20Abi,
+  modelPassAbi,
   salaryStreamAbi,
   streamClaimAbi,
 } from "./abi.js";
@@ -48,7 +49,8 @@ export function getClients() {
       token: process.env.TUSD8_ADDRESS || "0x456569838f1d43009A91ebA4263147Afd7233483",
       streams: process.env.SALARY_STREAM_ADDRESS,
       claims: process.env.STREAM_CLAIM_ADDRESS,
+      modelPass: process.env.MODEL_PASS_ADDRESS,
     },
-    abis: { erc20Abi, salaryStreamAbi, streamClaimAbi },
+    abis: { erc20Abi, salaryStreamAbi, streamClaimAbi, modelPassAbi },
   };
 }

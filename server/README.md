@@ -5,7 +5,7 @@ Thin HTTP API over Aevum `SalaryStream` + `StreamClaim`. Demo server signs with 
 ## Run
 
 ```bash
-cd api
+cd server
 cp ../.env .env   # or symlink
 npm install
 npm start          # http://127.0.0.1:8787
